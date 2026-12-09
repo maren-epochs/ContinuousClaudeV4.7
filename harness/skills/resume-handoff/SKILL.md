@@ -8,14 +8,25 @@ Resume work from handoff through interactive analysis. Handoffs contain critical
 
 **Redacted handoffs:** `/create-handoff` redacts what it writes. If the file contains `<private:` placeholders, or you need a real path from it, read the output of `py -3.13 "$HOME/.claude/tools/privacy_guard.py" --restore <file>` instead (prints restored text, file unchanged; placeholders without a local key or term stay as-is). `~` in a path means the user's home directory and `<user>` the OS username; expand them before using a path.
 
-**Next Session Prompt Priority:** After reading handoff, check for `next_session_prompt:` field. If exists, present directly: "Previous session left prompt: > {contents} Shall I proceed or adjust approach?" If user approves, execute as-is using rest of handoff for context. Skip analysis steps — they're for handoffs lacking direct prompts.
+**Index first (token budget):** read the handoff file itself, then only what the next step needs. Linked plans/research: read the one the `now:`/`next:` step names, not every link. No sub-agents, no repo-wide sweep. Typical cost: the handoff plus a few files, not the whole history.
 
-**Full Analysis (when no next_session_prompt):** Read handoff completely without limit/offset. Spawn focused research tasks verifying current state — gather artifact context from feature docs, implementation plans, research documents mentioned. Wait for ALL sub-tasks before proceeding. Read critical files from learnings and recent changes sections.
+**Cheap state check (one Bash call):** `git status --short`, `git log --oneline --since="<handoff date>"`, and an existence check of the files named in `now:`, `next:` and `dirty_files:`. Compare with `codebase_state` (branch, uncommitted changes, last commit). Read a file only when the next step edits it or the check shows it changed.
 
-**Present Synthesis:** "Analyzed handoff from [date]. Current situation: Original Tasks: [task]: [handoff status] → [current verification]. Key Learnings Validated: [learning with file:line] - [still valid/changed]. Recent Changes Status: [change] - [verified/missing/modified]. Artifacts Reviewed: [doc]: [takeaway]. Recommended Next Actions: [logical steps from handoff]. Potential Issues: [conflicts/regressions]. Shall I proceed with [action] or adjust?"
+**Does it need more? Decide automatically, every resume.** Escalate to a deeper check when ANY of these is true (count them from the state check and the handoff; no question to the user):
+- More than 3 commits since the handoff date that the handoff does not mention, or a different branch
+- Uncommitted files that are not in `dirty_files`, or a file named in `now:`/`next:` is missing
+- The handoff is older than 7 days
+- `status: partial|blocked`, `outcome: FAILED|PARTIAL_MINUS`, or non-empty `blockers`/`hypotheses`
+- The first next step touches code the handoff marks as failing or uncertain
 
-**Resume Autonomous Session:** After presenting synthesis and getting confirmation, check for an existing `/autonomous` session in `continuum/autonomous/`. If one exists with pending milestones, resume it — the handoff provides updated context and mental model, `/autonomous` drives execution. If no autonomous session exists, offer to start one using the handoff's `next:` steps and `next_session_prompt:` as the task specification.
+Deeper check = verify only the items that tripped (read the changed files, `git log -p` for the unmentioned commits, the hypothesis evidence), and run the handoff's `test:` command through `py -3.13 ~/.claude/tools/run_quiet.py -- <command>` when it has one (skip `none`). Still no sub-agents and no sweep of everything listed. Nothing tripped = proceed on the cheap check. Also escalate when the user asks to "verify the handoff fully" (then the full check of every listed change). Whichever level ran, say it in one line with the reason, e.g. "Check: quick (0 of 5 signals)" or "Check: deeper (2 unmentioned commits, handoff 9 days old)".
 
-**Validation Approach:** Be thorough — read entire handoff, verify ALL mentioned changes exist, check for regressions/conflicts, read referenced artifacts. Be interactive — present findings before starting, get buy-in on approach, allow course corrections, adapt based on current vs handoff state. Leverage handoff wisdom — pay attention to learnings section, apply documented patterns, avoid mentioned mistakes, build on discovered solutions.
+**Next Session Prompt Priority:** If `next_session_prompt:` exists, present it: "Previous session left prompt: > {contents}", add the check line and anything found different, and ask "Shall I proceed or adjust?" On a yes, execute it using the rest of the handoff for context.
 
-**State Verification:** Never assume handoff state matches current. Verify file references exist, check for breaking changes since handoff, confirm patterns still valid. Handle scenarios: clean continuation (proceed with recommendations), diverged codebase (reconcile differences, adapt plan), incomplete work (complete unfinished first), stale handoff (re-evaluate strategy given major changes).
+**No next_session_prompt:** Present a short synthesis: "Handoff from [date]: [goal]. Now: [now]. Check: [level, reason]. State: [matches / differs: what]. Next: [first 1-3 `next:` steps]. Shall I proceed with [first step] or adjust?"
+
+**During the work:** if a step fails in a way the handoff did not predict, or the code contradicts the handoff's `mental_model`, stop trusting the handoff for that area: re-check it before continuing and say so.
+
+**Resume Autonomous Session:** After confirmation, if `continuum/autonomous/` holds a session with pending milestones, resume it (the handoff provides the mental model, `/autonomous` drives execution). Otherwise do not offer `/autonomous` unless the next steps are a large multi-step build.
+
+**Use the handoff's wisdom:** apply its `findings`, `decisions` and `failed` entries (avoid the recorded dead ends) without re-deriving them.

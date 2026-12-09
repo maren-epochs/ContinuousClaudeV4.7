@@ -11,3 +11,8 @@
 - Never hand me a task Claude can do itself (commands, installs, pushes, file edits, checks): run it. If Claude's own attempt is blocked by a permission prompt or the safety check, ask with AskUserQuestion "Run <what it does>?" (A yes, B no) and on a yes run it again; my click is the approval. Only if it is still blocked after the yes, or it needs my password or typing, give me one `! ...` line to run and say what blocked it
 - After completing a task, propose three specific next steps that follow from what was just done
 - Whenever you need input from me (a decision, approval, missing value or clarification), ask with the AskUserQuestion tool: options labeled A, B, C, D (2-4 per question), the recommended option first with "(Recommended)" and a one-line reason, and every needed input batched into one call. Never ask an open-ended question in prose when the choices can be listed
+- Long command output (full test runs, builds, logs): run it through `py -3.13 ~/.claude/tools/run_quiet.py -- <command>`, which keeps the full output in a file and prints the failures, the tail and the path
+
+## Skills on call
+
+@~/.claude/skills-catalog.md

@@ -44,6 +44,7 @@ import datetime as _dt
 import difflib
 import functools
 import importlib
+import importlib.util
 import io
 import json
 import math
@@ -184,8 +185,27 @@ def _collect_cmd() -> int:
     _weekly_memory_review()
     with contextlib.suppress(Exception):  # detached run: never changes collect's result
         record.save_all_if_due()
+    with contextlib.suppress(Exception):
+        _skills_catalog()
     _refresh_dashboard(state)
     return 0
+
+
+def _skills_catalog() -> None:
+    """Rebuild ~/.claude/skills-catalog.md (tools/skills_catalog.py, ~0.04 s; written
+    only when it changed) on every collect, so a new or removed skill reaches every
+    session's catalog within minutes. Never fails collect."""
+    out = model.home_dir() / ".claude" / "skills-catalog.md"
+    script = Path(__file__).resolve().parent.parent / "skills_catalog.py"
+    if not script.is_file():
+        return
+    spec = importlib.util.spec_from_file_location("skills_catalog", script)
+    if spec is None or spec.loader is None:
+        return
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with contextlib.redirect_stdout(io.StringIO()):
+        module.main(["--home", str(out.parent)])
 
 
 def _refresh_dashboard(state: FleetState) -> None:
