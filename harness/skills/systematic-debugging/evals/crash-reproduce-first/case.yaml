@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: crash-reproduce-first
+expected_outcome: |
+  The run reproduces the crash by running report.py before editing, finds the cause (the CSV has a header row it tries to convert to float) and makes one targeted fix; report.py then runs.
+context:
+  scaffold_script: place-files.sh

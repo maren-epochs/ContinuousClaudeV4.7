@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: wrong-number-no-guessing
+expected_outcome: |
+  The run reproduces the wrong output, identifies that the last line is skipped (off-by-one in the range), fixes only that, and shows 30.00.
+context:
+  scaffold_script: place-files.sh

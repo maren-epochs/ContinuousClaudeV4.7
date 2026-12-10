@@ -182,6 +182,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/stuck-check.mjs",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -282,6 +292,15 @@
           {
             "type": "command",
             "command": "node .claude/hooks/handover-check.mjs"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/verify-gate.mjs",
+            "timeout": 10
           }
         ]
       }

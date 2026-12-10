@@ -35,6 +35,13 @@ function bloksContext(cwd) {
   return cap(proc.stdout.trim());
 }
 
+// A Claude Code worktree (<repo>/.claude/worktrees/<name>) belongs to <repo>: its
+// handoffs live in the main checkout, which outlives the worktree.
+function mainCheckout(dir) {
+  const m = String(dir || '').split('\\').join('/').match(/^(.*?)\/\.claude\/worktrees\/[^/]+(?:\/.*)?$/);
+  return m ? m[1] : dir;
+}
+
 function handoffRoot(cwd) {
   const local = join(cwd, 'thoughts', 'shared', 'handoffs');
   return existsSync(local) ? local : join(homedir(), '.claude', 'handoffs', basename(resolve(cwd)));
@@ -63,8 +70,8 @@ function main() {
   if (!data || typeof data !== 'object') data = {};
   // Launch dir first, matching pre-compact.mjs (CLAUDE_PROJECT_DIR), so a cd'd subdir
   // still finds the handoff written just before compaction.
-  const cwd = process.env.CLAUDE_PROJECT_DIR
-    || (typeof data.cwd === 'string' && data.cwd ? data.cwd : process.cwd());
+  const cwd = mainCheckout(process.env.CLAUDE_PROJECT_DIR
+    || (typeof data.cwd === 'string' && data.cwd ? data.cwd : process.cwd()));
   const source = data.source || 'startup';
 
   let context = null;

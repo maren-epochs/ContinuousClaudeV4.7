@@ -38,6 +38,8 @@ def is_project(folder: Path) -> bool:
     temp = Path(tempfile.gettempdir()).resolve()
     if path == temp or temp in path.parents:
         return False
+    if model.main_checkout(path) != str(path):  # a worktree: its repo is the project
+        return False
     return path.parent != path and path not in (home, home / "Documents")
 
 

@@ -1283,6 +1283,7 @@ def open_sessions(
     here: bool = False,
     force: bool = False,
     window: str | None = None,
+    worktree: bool = False,
 ) -> str:
     """List openable projects, or open the picked ones as Windows Terminal tabs.
 
@@ -1341,7 +1342,11 @@ def open_sessions(
                 + "wt "
                 + subprocess.list2cmdline(args)
                 for delay, args in launch.wt_calls(
-                    targets, profile=profile, stagger=stagger, window=window
+                    targets,
+                    profile=profile,
+                    stagger=stagger,
+                    window=window,
+                    worktree=worktree,
                 )
             )
         reason = None if force else guard.hold_reason()
@@ -1353,6 +1358,7 @@ def open_sessions(
             stagger,
             window=window,
             proceed=None if force else lambda: guard.hold_reason() is None,
+            worktree=worktree,
         )
         if stagger > 0 and len(commands) < len(targets):
             left = ", ".join(t.title for t in targets[len(commands) :])
@@ -1531,6 +1537,12 @@ def _parser() -> argparse.ArgumentParser:
         " default: the harness's 'epoch harness' profile when installed",
     )
     p.add_argument(
+        "--worktree",
+        action="store_true",
+        help="each tab works in its own new git worktree (claude -w), so sessions"
+        " on one project do not overwrite each other; handoffs stay in the main checkout",
+    )
+    p.add_argument(
         "--stagger",
         type=_seconds,
         default=launch.STAGGER_S,
@@ -1619,6 +1631,7 @@ _COMMANDS: dict[str, Any] = {  # command -> args -> printed text
         here=a.here,
         force=a.force,
         window=a.window,
+        worktree=a.worktree,
     ),
 }
 

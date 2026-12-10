@@ -362,6 +362,18 @@ class Proposal(Record):
 # --- Locations ---
 
 
+_WORKTREE_RE = re.compile(r"^(.*?)[\\/]\.claude[\\/]worktrees[\\/][^\\/]+(?:[\\/].*)?$")
+
+
+def main_checkout(path: str | Path) -> str:
+    """A Claude Code worktree (``<repo>/.claude/worktrees/<name>``) belongs to
+    ``<repo>``: its handoffs and project record live in the main checkout, which
+    outlives the worktree. Any other path is returned unchanged."""
+    text = str(path)
+    found = _WORKTREE_RE.match(text)
+    return found.group(1) if found else text
+
+
 def home_dir(env: Mapping[str, str] | None = None, platform: str | None = None) -> Path:
     """User home: USERPROFILE then HOME on win32, HOME then USERPROFILE elsewhere.
 

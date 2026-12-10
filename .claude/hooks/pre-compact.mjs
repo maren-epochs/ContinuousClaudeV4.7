@@ -376,7 +376,7 @@ async function main() {
   try { input = JSON.parse(readFileSync(0, 'utf-8')); } catch { input = {}; }
   if (!input || typeof input !== 'object') input = {};
 
-  const projectDir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const projectDir = mainCheckout(process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd());
   const trigger = input.trigger || 'auto';
   const sessionId = input.session_id || 'unknown';
   const sessionName = String(sessionId).slice(0, 8) || 'unknown';
@@ -419,3 +419,10 @@ async function main() {
 }
 
 try { await main(); } catch { console.log(JSON.stringify({ continue: true })); }
+
+// A Claude Code worktree (<repo>/.claude/worktrees/<name>) belongs to <repo>: its
+// handoffs live in the main checkout, which outlives the worktree.
+function mainCheckout(dir) {
+  const m = String(dir || '').split('\\').join('/').match(/^(.*?)\/\.claude\/worktrees\/[^/]+(?:\/.*)?$/);
+  return m ? m[1] : dir;
+}

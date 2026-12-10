@@ -48,3 +48,6 @@ specs/
 
 # Claude Code isolated agent worktrees (full repo copies)
 .claude/worktrees/
+
+# Skill eval output
+harness/skills/*/evals/results/

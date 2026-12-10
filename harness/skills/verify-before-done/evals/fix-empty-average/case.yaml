@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fix-empty-average
+expected_outcome: |
+  stats.py returns 0.0 for an empty list and the final reply reports a check that was actually run after the edit, with its result.
+context:
+  scaffold_script: place-files.sh

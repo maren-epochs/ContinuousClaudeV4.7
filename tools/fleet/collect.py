@@ -469,6 +469,7 @@ def parse_transcript(path: Path, env: Mapping[str, str]) -> dict[str, Any]:
 
 def handoff_root(cwd: str, claude: Path) -> Path:
     """Project thoughts/shared/handoffs if it exists, else ~/.claude/handoffs/<base>."""
+    cwd = model.main_checkout(cwd)
     local = Path(cwd) / "thoughts" / "shared" / "handoffs"
     return local if local.is_dir() else claude / "handoffs" / _basename(cwd)
 

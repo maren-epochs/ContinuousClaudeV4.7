@@ -191,12 +191,16 @@ name (`--suppressApplicationTitle` keeps it).
 3. `open <pick>... --dry-run` shows the `wt` commands; then `open <pick>...` (numbers, names or
    folder paths). `--stagger SECONDS` (default 3) opens one tab per `wt` call that many seconds
    apart: the first creates a uniquely named window (`wt -w fleet-<ms>`), the rest add tabs to
-   it; `--stagger 0` = one chained `wt -w new` command. `--here` ("this window", "as a tab here")
+   it; `--stagger 0` = one chained `wt -w new` command. `--worktree` ("separate copy", "another session on the same project") starts each tab in its own git worktree so two sessions on one repo do not overwrite each other (handoffs stay in the main checkout). `--here` ("this window", "as a tab here")
    adds the tabs to the current Windows Terminal window (`wt -w 0`) and refuses outside Windows
    Terminal. It starts the window and returns once
    the last tab is requested; the new sessions are independent of this one. Exit 1 = unknown name, missing folder or no `wt.exe`. `--all` without a terminal only
    lists (nothing opens); `--all --yes` opens every project, only when the user ticked all of
    them. In the user's own terminal, `open --all` lists them and asks which to open.
+
+## /fleet away-task
+
+"Do X while I'm away", "work on this overnight": a planned task (clear goal, a repo, checks that can run) runs unattended in its own worktree and leaves a branch and a report. Write the task to a file in the scratchpad (goal, files, what done means, checks), then `job add --cwd <repo> --need-gb 2 --limit-min 90 --note '<what>' -- py -3.13 ~/.claude/tools/fleet/away_task.py --cwd <repo> --name <slug> --prompt-file <file>` (`--dry-run` on away_task first shows the branch and report path). Not for anything touching live money, orders, production or other people. When it ran, read the job log and the report `thoughts/shared/away/<name>.md`, show the branch's diff, and ask merge or remove with AskUserQuestion; relay its open questions the same way.
 
 ## /fleet close <tab>
 

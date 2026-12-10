@@ -1,12 +1,12 @@
 # Continuous Claude v4.7
 
-Autonomous SDLC pipeline for Claude Code: 14 skills, 2 agents (`worker` builds one bounded step and writes a report JSON; `oracle` does external research), 12 hooks, the fleet tools and the viz tools. This file holds the rules; reference detail loads on demand.
+Autonomous SDLC pipeline for Claude Code: 16 skills, 3 agents (`worker` builds one bounded step and writes a report JSON; `oracle` does external research; `second-opinion` diagnoses when stuck), 14 hooks, the fleet tools and the viz tools. This file holds the rules; reference detail loads on demand.
 
 ## Reference (Read the file when the task touches it)
 
 | File | What is in it |
 |------|---------------|
-| `docs/harness/skills-and-hooks.md` | Every skill (trigger, role), both agents, every hook (event, what it does, filters) |
+| `docs/harness/skills-and-hooks.md` | Every skill (trigger, role), the agents, every hook (event, what it does, filters), worktrees |
 | `docs/harness/scripts-and-tools.md` | Makefile, readiness, sync_global, quick_install, apply_profile, register_hooks, tool bridges (validate_report, context_ledger, privacy_guard, exa/nia...), external tools (bloks, tldr, ouros) |
 | `docs/harness/fleet.md` | fleet.py commands, data paths under `~/.claude/fleet`, memory guard, away jobs, close/open/screenshot |
 | `docs/harness/visualization.md` | tools/viz modules (palette, recommend, style, export, artifact_page) |

@@ -225,12 +225,29 @@ def _wt_literal(value: str) -> str:
     return value.replace(";", "\\;")
 
 
-def _tab_args(t: Target, shell: str, profile: str | None) -> list[str]:
+def worktree_name(t: Target, now: float | None = None) -> str:
+    """A fresh worktree name for a tab: ``<project>-<MMDD-HHMMSS>`` (letters, digits, -)."""
+    stamp = time.strftime("%m%d-%H%M%S", time.localtime(now))
+    base = re.sub(r"[^A-Za-z0-9-]+", "-", t.title).strip("-")[:30] or "session"
+    return f"{base}-{stamp}"
+
+
+def tab_prompt(t: Target, worktree: bool = False) -> str:
+    """The tab's command: resume the newest handoff, in a new worktree when asked."""
+    if not worktree:
+        return TAB_PROMPT
+    return f"claude -w {worktree_name(t)} '/resume-handoff'"
+
+
+def _tab_args(
+    t: Target, shell: str, profile: str | None, worktree: bool = False
+) -> list[str]:
     args = ["new-tab"]
     if profile:
         args += ["-p", _wt_literal(profile)]
     args += ["--title", _wt_literal(t.title), "--suppressApplicationTitle"]
-    return args + ["-d", _wt_literal(t.cwd), shell, "-NoExit", "-Command", TAB_PROMPT]
+    prompt = tab_prompt(t, worktree)
+    return args + ["-d", _wt_literal(t.cwd), shell, "-NoExit", "-Command", prompt]
 
 
 def wt_args(
@@ -238,6 +255,7 @@ def wt_args(
     shell: str = "pwsh",
     profile: str | None = None,
     window: str = "new",
+    worktree: bool = False,
 ) -> list[str]:
     """wt.exe arguments: one window (default a new one), one titled tab per target.
 
@@ -248,7 +266,7 @@ def wt_args(
     for i, t in enumerate(targets):
         if i:
             args.append(";")
-        args += _tab_args(t, shell, profile)
+        args += _tab_args(t, shell, profile, worktree)
     return args
 
 
@@ -274,6 +292,7 @@ def wt_calls(
     profile: str | None = None,
     stagger: float = 0.0,
     window: str | None = None,
+    worktree: bool = False,
 ) -> list[tuple[float, list[str]]]:
     """``(delay before the call, wt.exe arguments)`` per wt call.
 
@@ -283,10 +302,13 @@ def wt_calls(
     ``window`` also replaces the new window of the single call.
     """
     if stagger <= 0:
-        return [(0.0, wt_args(targets, shell, profile, window or "new"))]
+        return [(0.0, wt_args(targets, shell, profile, window or "new", worktree))]
     name = window or window_name()
     return [
-        (float(stagger) if i else 0.0, ["-w", name, *_tab_args(t, shell, profile)])
+        (
+            float(stagger) if i else 0.0,
+            ["-w", name, *_tab_args(t, shell, profile, worktree)],
+        )
         for i, t in enumerate(targets)
     ]
 
@@ -315,6 +337,7 @@ def launch(
     sleep: Callable[[float], object] | None = None,
     window: str | None = None,
     proceed: Callable[[], bool] | None = None,
+    worktree: bool = False,
 ) -> list[list[str]]:
     """Start Windows Terminal with the tabs; returns every wt command run.
 
@@ -330,7 +353,7 @@ def launch(
     wait = sleep or time.sleep
     env = clean_env(dict(os.environ))
     commands: list[list[str]] = []
-    for delay, args in wt_calls(targets, shell, profile, stagger, window):
+    for delay, args in wt_calls(targets, shell, profile, stagger, window, worktree):
         if delay > 0:
             wait(delay)
         if commands and proceed is not None and not proceed():

@@ -4,7 +4,7 @@ description: Create handoff document for transferring work to another session
 
 Handoffs transfer mental model to fresh sessions. Cardinal sin: forcing next instance to re-discover what you know.
 
-Handoff root `{H}`: `thoughts/shared/handoffs` in the project (launch dir, $CLAUDE_PROJECT_DIR); create it when missing, so each project folder holds everything needed to return to it. Exception: when the launch dir is the home folder, `Documents` itself or a drive root, use `~/.claude/handoffs/{basename}`. Pre-compact uses the same rule.
+Handoff root `{H}`: `thoughts/shared/handoffs` in the project (launch dir, $CLAUDE_PROJECT_DIR) (inside a Claude Code worktree, `<repo>/.claude/worktrees/<name>`, the project is `<repo>`, the main checkout: handoffs go there so they outlive the worktree); create it when missing, so each project folder holds everything needed to return to it. Exception: when the launch dir is the home folder, `Documents` itself or a drive root, use `~/.claude/handoffs/{basename}`. Pre-compact uses the same rule.
 
 **Project record (fail-open):** after writing and redacting, run `py -3.13 ~/.claude/tools/fleet/fleet.py record` from the project root. It creates the folder if needed, keeps `thoughts/` out of git through the local `.git/info/exclude` (a repo that already commits its handoffs keeps doing so; only the memory copy is excluded there) and copies the project's memories to `thoughts/shared/memory/`. If it fails, say so in one line and continue.
 
@@ -15,6 +15,8 @@ Create file at `{H}/{session-name}/YYYY-MM-DD_HH-MM_description.yaml` using toda
 **Context ledger (fail-open):** before writing, run `py -3.13 tools/context_ledger.py --json` from the project root with no `--session` argument (the tool defaults to the newest transcript in the cwd slug folder under `~/.claude/projects/`). From the JSON take `peak_context` and `skills` (`{label: {delta, ...}}`). Peak % = `peak_context / window`, window = 1000000 if `peak_context > 200000` else 200000 (same rule as `.claude/hooks/auto-handoff-stop.mjs`); show peak tokens in K. Rank skills by `delta` descending, keep the top three, drop `(none)`. Write the result as `context:` in `codebase_state`, e.g. `context: "peak 48% (96K) | autonomous +41K, resume-handoff +22K, premortem +6K"`. If `tools/context_ledger.py` is absent (user repos), no transcript is found, or the command exits non-zero, write `context: unknown` and continue — never block the handoff on this step. Worker (subagent) tokens are not in the main transcript and are excluded. The live skill under `~/.claude/skills` is rebuilt from this file by `py -3.13 install/sync_global.py --apply` after commit.
 
 **Redact (fail-open):** after writing the file, run `py -3.13 "$HOME/.claude/tools/privacy_guard.py" --redact <file>` (the installed copy, so it works in every project; in this repo `tools/privacy_guard.py` is the same tool). It rewrites the file in place: home prefix -> `~`, OS username -> `<user>`, each private term -> `<private:XXXXXXXX>` (keyed HMAC; key `~/.claude/privacy-key`, created on first use; `/resume-handoff` reverses it with `--restore`). If the tool is absent, has no `--redact` (installed copy older than the repo: argparse exits 2), or exits non-zero, keep the handoff as written and say so in one line of the reply: `Handoff not redacted: <reason>` — reason = `privacy_guard.py --redact unavailable (sync the harness: install/sync_global.py --apply)` for an absent tool or exit 2 with `unrecognized arguments`, else the last stderr line (it names the key path, never the key). Not silent, but never block the handoff on this step.
+
+**Learn from corrections (before writing):** scan this session for the user correcting Claude: "no", "wrong", "I said", "again", "that's not what I asked", an undone change, a rejected approach, or a rule restated. For each, decide in one line whether it is durable (a preference, a fact about the project or user, a recurring mistake) or a one-off. Durable ones: update the memory that already covers it, or save a new `feedback` memory (rule, then **Why:** and **How to apply:**) and its MEMORY.md line, at the literal scope the user gave, never widened. A memory the user contradicted this session: fix it or delete it. Record each in the handoff's `corrections:` list with what was done (`saved <name>`, `updated <name>`, `deleted <name>`, `one-off`). None: `corrections: []`. No question to the user unless the scope is unclear.
 
 Use EXACTLY this YAML format — `goal:` and `now:` fields appear in statusline and must be named precisely:
 
@@ -75,6 +77,10 @@ findings:
     - {helpful context that saves time}
   fyi:
     - {nice-to-know background}
+
+# ── CORRECTIONS (learned this session) ───────────────────────────
+corrections:
+  - {what the user corrected} -> {saved|updated|deleted <memory name> | one-off}
 
 # ── APPROACHES ───────────────────────────────────────────────────
 worked: [{approaches that worked}]

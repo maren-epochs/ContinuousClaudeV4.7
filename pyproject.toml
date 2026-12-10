@@ -70,7 +70,7 @@ dev = [
 [tool.ruff]
 target-version = "py313"
 # Vendored from the dataviz skill: never lint or reformat it here.
-extend-exclude = ["tools/viz/validate_palette.py"]
+extend-exclude = ["tools/viz/validate_palette.py", "harness/skills/*/evals/*/files"]
 # Honor the excludes for explicitly passed paths too (pre-commit, editor hooks).
 force-exclude = true
 

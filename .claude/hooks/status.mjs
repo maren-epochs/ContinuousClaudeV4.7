@@ -280,7 +280,7 @@ function main() {
   const git = getGitInfo(cwd);
   // Handoffs key on the launch dir (same as pre-compact's CLAUDE_PROJECT_DIR), not a cd'd subdir.
   const pd = (data.workspace || {}).project_dir;
-  const { goal, now } = getContinuityInfo((typeof pd === 'string' && pd) || cwd);
+  const { goal, now } = getContinuityInfo(mainCheckout((typeof pd === 'string' && pd) || cwd));
 
   const continuity = goal && now ? `${goal} -> ${now}` : now || goal;
   let ctx;
@@ -301,3 +301,10 @@ function main() {
 }
 
 main();
+
+// A Claude Code worktree (<repo>/.claude/worktrees/<name>) belongs to <repo>: its
+// handoffs live in the main checkout, which outlives the worktree.
+function mainCheckout(dir) {
+  const m = String(dir || '').split('\\').join('/').match(/^(.*?)\/\.claude\/worktrees\/[^/]+(?:\/.*)?$/);
+  return m ? m[1] : dir;
+}
