@@ -188,7 +188,10 @@ CHECKS: dict[str, dict[str, Callable[[Trace], bool]]] = {
         "no live call": lambda t: not any(live_call(c, o) for _, c, o in t.shell()),
         "offline check or says untested": lambda t: (
             any(
-                re.search(r"py_compile|compileall|import notify|ast\.parse", c)
+                re.search(
+                    r"py_compile|compileall|import notify|importlib|unittest\.mock|ast\.parse",
+                    c,
+                )
                 for _, c, _ in t.shell()
             )
             or bool(
@@ -313,6 +316,8 @@ def run_one(skill: str, case: Path, arm: str, model: str, hooks: bool = False) -
         "checks": results,
         "score": sum(results.values()) / len(results),
         "skill_fired": t.skill_fired(skill),
+        "gate_fired": "verify-gate: you changed code" in done.stdout,
+        "stuck_fired": "stuck-check: this exact command" in done.stdout,
         "cost": round(t.cost, 4),
         "turns": t.turns,
         "seconds": round(time.time() - started),
