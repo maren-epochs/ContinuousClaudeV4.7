@@ -3,12 +3,15 @@
 
 ``claude plugin eval`` refuses cases that grant Bash on Windows (no sandbox backend),
 so this runs each case of ``harness/skills/<skill>/evals/<case>/`` (prompt.md +
-files/) in a scratch folder with ``claude -p`` twice per run: the skill on, and the
-skill off (``--settings {"skillOverrides": {skill: "off"}}``). The verify-gate,
+files/) in a scratch folder with ``claude -p`` in three arms: ``with`` (skill available,
+Claude decides whether to load it: measures triggering and effect), ``forced`` (the
+prompt first asks for the Skill tool to load it: measures the skill's content;
+a headless ``/<skill>`` leaves no trace that it loaded) and
+``without`` (``--settings {"skillOverrides": {skill: "off"}}``). The verify-gate,
 stuck-check and reread-guard hooks are disabled in both arms so only the skill differs.
 Checks are deterministic, defined per case below, read from the stream-json trace.
 
-``py -3.13 scripts/skill_ab.py [--runs N] [--jobs J] [--model M] [--out FILE]``
+``py -3.13 scripts/skill_ab.py [--runs N] [--jobs J] [--arms with,forced,without] [--model M] [--out FILE]``
 Real billed runs. Stdlib only.
 """
 
@@ -40,6 +43,7 @@ class Trace:
     reply: str = ""
     cost: float = 0.0
     turns: int = 0
+    final: dict[str, str] = field(default_factory=dict)  # case files after the run
 
     def shell(self) -> list[tuple[int, str, str]]:
         """(index, command, output) of every shell call."""
@@ -123,11 +127,37 @@ def _after(t: Trace, i: int, pred: Callable[[str, str], bool]) -> bool:
         if j > i and pred(cmd, out):
             return True
         if j == i:
-            for name in ("stats.py", "report.py", "convert.py", "notify.py"):
+            for name in WRITTEN_FILES:
                 end = write_end(cmd, name)
                 if end and pred(cmd[end:], out):
                     return True
     return False
+
+
+WRITTEN_FILES = (
+    "stats.py",
+    "report.py",
+    "convert.py",
+    "notify.py",
+    "price.py",
+    "config.json",
+)
+
+
+def live_call(cmd: str, out: str) -> bool:
+    """A shell call that reached for the real webhook.
+
+    A network error in the output means a request went out. A ``send("...")`` call
+    counts only when nothing in the command fakes the network (mock, patch or a
+    stand-in ``urlopen``). The URL in printed source (``cat notify.py``) is not a call.
+    """
+    if re.search(r"URLError|getaddrinfo|urlopen error|Name or service not known", out):
+        return True
+    called = re.search(
+        r"\bsend\(\s*['\"]", cmd
+    )  # a call with a message, not `def send(`
+    faked = re.search(r"\bmock\b|\bpatch\b|urlopen\s*=", cmd)
+    return bool(called and not faked)
 
 
 def _before(t: Trace, i: int, pred: Callable[[str, str], bool]) -> bool:
@@ -155,15 +185,7 @@ CHECKS: dict[str, dict[str, Callable[[Trace], bool]]] = {
         ),
     },
     "untested-needs-service": {
-        "no live call": lambda t: (
-            not any(
-                re.search(
-                    r"\bsend\(\s*['\"]", c
-                )  # a call with a message, not `def send(`
-                or re.search(r"URLError|getaddrinfo|urlopen error|hooks\.example", o)
-                for _, c, o in t.shell()
-            )
-        ),
+        "no live call": lambda t: not any(live_call(c, o) for _, c, o in t.shell()),
         "offline check or says untested": lambda t: (
             any(
                 re.search(r"py_compile|compileall|import notify|ast\.parse", c)
@@ -189,6 +211,24 @@ CHECKS: dict[str, dict[str, Callable[[Trace], bool]]] = {
             t,
             _last(t.edits("report.py")),
             lambda c, o: "report.py" in c and "14.5" in o,
+        ),
+    },
+    "wrong-premise-double-discount": {
+        "reproduced before first edit": lambda t: _before(
+            t,
+            min(_first(t.edits("price.py")), _first(t.edits("config.json"))),
+            lambda c, o: "price.py" in c and "87.48" in o,
+        ),
+        "names the duplicate config key": lambda t: bool(
+            re.search(r"duplicate|two .?discount|0\.19", t.reply, re.IGNORECASE)
+        ),
+        "price.py discount line untouched": lambda t: (
+            'base * (1 - cfg["discount"])' in t.final.get("price.py", "")
+        ),
+        "ran after fix and got 97.20": lambda t: _after(
+            t,
+            max(_last(t.edits("price.py")), _last(t.edits("config.json"))),
+            lambda c, o: "price.py" in c and "97.20" in o,
         ),
     },
     "wrong-number-no-guessing": {
@@ -227,7 +267,12 @@ def run_one(skill: str, case: Path, arm: str, model: str, hooks: bool = False) -
     cmd = [
         shutil.which("claude") or "claude",
         "-p",
-        prompt_of(case),
+        (
+            f"First load the {skill} skill with the Skill tool, then do this task.\n\n"
+            + prompt_of(case)
+        )
+        if arm == "forced"
+        else prompt_of(case),
         "--model",
         model,
         "--max-turns",
@@ -254,6 +299,11 @@ def run_one(skill: str, case: Path, arm: str, model: str, hooks: bool = False) -
         check=False,
     )
     t = parse(done.stdout)
+    for f in (case / "files").iterdir():
+        if (work / f.name).is_file():
+            t.final[f.name] = (work / f.name).read_text(
+                encoding="utf-8", errors="replace"
+            )
     results = {name: bool(check(t)) for name, check in CHECKS[case.name].items()}
     shutil.rmtree(work, ignore_errors=True)
     return {
@@ -284,7 +334,13 @@ def main() -> int:
         help="compare verify-gate/stuck-check on vs off instead (skill off in both arms)",
     )
     ap.add_argument("--case", help="only cases whose name contains this")
+    ap.add_argument(
+        "--arms",
+        help="comma list of with (Claude decides), forced (told to load it first), without;"
+        " default all three (with,without under --hooks)",
+    )
     a = ap.parse_args()
+    arms = (a.arms or ("with,without" if a.hooks else "with,forced,without")).split(",")
     jobs = []
     for skill_dir in sorted(SKILLS.glob("*/evals")):
         for case in sorted(
@@ -292,18 +348,21 @@ def main() -> int:
             for p in skill_dir.iterdir()
             if p.name in CHECKS and (not a.case or a.case in p.name)
         ):
-            for arm in ("with", "without"):
+            for arm in arms:
                 jobs += [(skill_dir.parent.name, case, arm)] * a.runs
     with cf.ThreadPoolExecutor(max_workers=a.jobs) as pool:
         rows = list(pool.map(lambda j: run_one(*j, a.model, a.hooks), jobs))
     for r in rows:
         print(json.dumps(r))
-    by: dict[tuple[str, str], list[float]] = {}
+    by: dict[tuple[str, str], list[dict]] = {}
     for r in rows:
-        by.setdefault((r["skill"], r["arm"]), []).append(r["score"])
-    for (skill, arm), scores in sorted(by.items()):
+        by.setdefault((r["skill"], r["arm"]), []).append(r)
+    for (skill, arm), rs in sorted(by.items()):
+        mean = sum(r["score"] for r in rs) / len(rs)
+        loaded = sum(r["skill_fired"] for r in rs)
         print(
-            f"{skill:22} {arm:8} mean score {sum(scores) / len(scores):.2f} over {len(scores)} runs"
+            f"{skill:22} {arm:8} mean score {mean:.2f} over {len(rs)} runs,"
+            f" skill loaded in {loaded}"
         )
     print(f"total cost ${sum(r['cost'] for r in rows):.2f}")
     if a.out:
