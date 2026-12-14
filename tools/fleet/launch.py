@@ -3,8 +3,8 @@
 Candidates come from ~/.claude/projects: each transcript folder's newest transcript
 names its cwd (a folder with no transcript left: the existing path its name spells); a
 project is offered when that folder still exists, is not home or a temp dir, and has a
-handoff to resume. Each tab runs a fresh ``claude '/resume-handoff'``
-in PowerShell, titled with the project folder name
+handoff to resume. Each tab runs a fresh ``claude -n '<title>' ('<title>' + [char]10 + '/resume-handoff')``
+in PowerShell (the title first so phone chats carry the project name), titled with the project folder name
 (``--suppressApplicationTitle`` keeps Claude Code from retitling it).
 
 With a stagger, each tab is its own ``wt`` call a few seconds after the last: the first
@@ -27,7 +27,6 @@ from pathlib import Path
 
 from . import collect, model
 
-TAB_PROMPT = "claude '/resume-handoff'"
 CURRENT_WINDOW = "0"  # wt -w 0: the window the command runs in
 STAGGER_S = 3.0  # seconds between tabs for fleet.py open; 0 = one chained wt command
 CWD_HEAD_BYTES = 64 * 1024
@@ -232,11 +231,22 @@ def worktree_name(t: Target, now: float | None = None) -> str:
     return f"{base}-{stamp}"
 
 
+def _ps_single(value: str) -> str:
+    """A PowerShell single-quoted literal."""
+    return "'" + value.replace("'", "''") + "'"
+
+
 def tab_prompt(t: Target, worktree: bool = False) -> str:
-    """The tab's command: resume the newest handoff, in a new worktree when asked."""
-    if not worktree:
-        return TAB_PROMPT
-    return f"claude -w {worktree_name(t)} '/resume-handoff'"
+    """The tab's command: resume the newest handoff, in a new worktree when asked.
+
+    The session is named after the project (``-n``) and the first prompt line is the
+    project title, then ``/resume-handoff`` on the next line, so the chat on the
+    phone (Remote Control) carries the project name rather than "resume handoff".
+    """
+    wt = f"-w {worktree_name(t)} " if worktree else ""
+    name = _ps_single(t.title)
+    # Single quotes only: double quotes get backslash-escaped on the way through wt.
+    return f"claude {wt}-n {name} ({name} + [char]10 + '/resume-handoff')"
 
 
 def _tab_args(
@@ -246,7 +256,7 @@ def _tab_args(
     if profile:
         args += ["-p", _wt_literal(profile)]
     args += ["--title", _wt_literal(t.title), "--suppressApplicationTitle"]
-    prompt = tab_prompt(t, worktree)
+    prompt = _wt_literal(tab_prompt(t, worktree))
     return args + ["-d", _wt_literal(t.cwd), shell, "-NoExit", "-Command", prompt]
 
 

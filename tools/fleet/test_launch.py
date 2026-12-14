@@ -230,7 +230,7 @@ class WtArgsTests(unittest.TestCase):
                 "pwsh",
                 "-NoExit",
                 "-Command",
-                launch.TAB_PROMPT,
+                launch.tab_prompt(targets[1]),
             ],
         )
 
@@ -248,7 +248,9 @@ class WtArgsTests(unittest.TestCase):
         self.assertEqual(args.count("-p"), 2)
         tab = args[args.index(";") + 1 :]
         self.assertEqual(tab[:3], ["new-tab", "-p", "epoch harness"])
-        self.assertEqual(tab[-4:], ["pwsh", "-NoExit", "-Command", launch.TAB_PROMPT])
+        self.assertEqual(
+            tab[-4:], ["pwsh", "-NoExit", "-Command", launch.tab_prompt(targets[1])]
+        )
         self.assertNotIn("-p", launch.wt_args(targets))
 
     def test_launch_refuses_without_wt_or_targets(self):
@@ -539,7 +541,7 @@ class OpenCommandTests(LaunchHome):
         self.assertEqual(code, 0)
         popen.assert_not_called()
         self.assertRegex(out, r"^wt -w fleet-\d+ new-tab --title acorn")
-        self.assertIn("\"claude '/resume-handoff'\"", out)
+        self.assertIn("claude -n 'acorn' ('acorn' + [char]10 + '/resume-handoff')", out)
 
     def test_dry_run_prints_every_staggered_call_with_its_delay(self):
         self.project("acorn")

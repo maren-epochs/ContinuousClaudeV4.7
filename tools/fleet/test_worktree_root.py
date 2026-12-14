@@ -26,12 +26,24 @@ class MainCheckoutTest(unittest.TestCase):
 
 
 class TabPromptTest(unittest.TestCase):
-    def test_worktree_prompt(self) -> None:
+    def test_prompt_names_the_project_first(self) -> None:
         t = launch.Target(title="epoch harness", cwd="C:/x")
-        self.assertEqual(launch.tab_prompt(t), launch.TAB_PROMPT)
+        self.assertEqual(
+            launch.tab_prompt(t),
+            "claude -n 'epoch harness' ('epoch harness' + [char]10 + '/resume-handoff')",
+        )
         prompt = launch.tab_prompt(t, worktree=True)
         self.assertRegex(
-            prompt, r"^claude -w epoch-harness-\d{4}-\d{6} '/resume-handoff'$"
+            prompt,
+            r"^claude -w epoch-harness-\d{4}-\d{6} -n 'epoch harness' "
+            r"\('epoch harness' \+ \[char\]10 \+ '/resume-handoff'\)$",
+        )
+
+    def test_prompt_quotes_powershell_specials(self) -> None:
+        t = launch.Target(title="it's $x", cwd="C:/x")
+        self.assertEqual(
+            launch.tab_prompt(t),
+            "claude -n 'it''s $x' ('it''s $x' + [char]10 + '/resume-handoff')",
         )
 
 
