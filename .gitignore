@@ -51,3 +51,4 @@ specs/
 
 # Skill eval output
 harness/skills/*/evals/results/
+evals/*/results/

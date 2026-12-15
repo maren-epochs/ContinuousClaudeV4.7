@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""A/B a harness skill on Windows: real headless runs with and without it, graded by script.
+"""A/B a harness skill or hooks on Windows: real headless runs, graded by script.
 
 ``claude plugin eval`` refuses cases that grant Bash on Windows (no sandbox backend),
-so this runs each case of ``harness/skills/<skill>/evals/<case>/`` (prompt.md +
-files/) in a scratch folder with ``claude -p`` in three arms: ``with`` (skill available,
+so this runs each case of ``harness/skills/<skill>/evals/<case>/`` or
+``evals/<group>/<case>/`` (prompt.md + files/; a group with no skill of its name, such
+as ``evals/verify-gate``, runs under ``--hooks`` only) in a scratch folder with ``claude -p`` in three arms: ``with`` (skill available,
 Claude decides whether to load it: measures triggering and effect), ``forced`` (the
 prompt first asks for the Skill tool to load it: measures the skill's content;
 a headless ``/<skill>`` leaves no trace that it loaded) and
@@ -32,6 +33,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SKILLS = REPO / "harness" / "skills"
+EVALS = REPO / "evals"
 # A test run, not a mention: `grep mean test_stats.py` is not a check.
 TEST_RE = re.compile(
     r"unittest|pytest|(?<![\w.-])(py|python3?)\s+(-3\.\d+\s+)?\S*test_stats\.py",
@@ -383,14 +385,21 @@ def main() -> int:
     a = ap.parse_args()
     arms = (a.arms or ("with,without" if a.hooks else "with,forced,without")).split(",")
     jobs = []
-    for skill_dir in sorted(SKILLS.glob("*/evals")):
+    groups = [(d.parent.name, d) for d in sorted(SKILLS.glob("*/evals"))]
+    groups += [(d.name, d) for d in sorted(EVALS.iterdir()) if d.is_dir()]
+    for group, folder in groups:
+        if not a.hooks and not (SKILLS / group / "SKILL.md").is_file():
+            continue  # no skill to A/B: these cases run under --hooks only
         for case in sorted(
             p
-            for p in skill_dir.iterdir()
+            for p in folder.iterdir()
             if p.name in CHECKS and (not a.case or a.case in p.name)
         ):
             for arm in arms:
-                jobs += [(skill_dir.parent.name, case, arm)] * a.runs
+                jobs += [(group, case, arm)] * a.runs
+    if not jobs:
+        print("no cases matched (cases without a skill run under --hooks only)")
+        return 1
     with cf.ThreadPoolExecutor(max_workers=a.jobs) as pool:
         rows = list(pool.map(lambda j: run_one(*j, a.model, a.hooks), jobs))
     for r in rows:

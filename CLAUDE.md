@@ -1,6 +1,6 @@
 # Continuous Claude v4.7
 
-Autonomous SDLC pipeline for Claude Code: 16 skills, 3 agents (`worker` builds one bounded step and writes a report JSON; `oracle` does external research; `second-opinion` diagnoses when stuck), 14 hooks, the fleet tools and the viz tools. This file holds the rules; reference detail loads on demand.
+Autonomous SDLC pipeline for Claude Code: 14 skills, 3 agents (`worker` builds one bounded step and writes a report JSON; `oracle` does external research; `second-opinion` diagnoses when stuck), 14 hooks, the fleet tools and the viz tools. This file holds the rules; reference detail loads on demand.
 
 ## Reference (Read the file when the task touches it)
 
