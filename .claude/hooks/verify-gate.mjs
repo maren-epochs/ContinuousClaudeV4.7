@@ -33,8 +33,10 @@ export const CHECK_RE = new RegExp([
   String.raw`\b(npm|pnpm|yarn|bun)\s+(run\s+)?(test|build|lint|check|typecheck)\b`,
   String.raw`\b(vitest|jest|mocha)\b`, String.raw`\bcargo\s+(test|build|check|clippy)\b`,
   String.raw`\bgo\s+(test|build|vet)\b`, String.raw`\bmake\s+(test|check|lint|build)\b`,
-  String.raw`\btest_\w*\.(sh|py)\b`, String.raw`\brun_quiet\.py\b`, String.raw`\bnode\s+--check\b`,
-  String.raw`\bInvoke-Pester\b`, String.raw`\b(py(\s+-3\.\d+)?|python3?|node|bash|pwsh|powershell)\s+[^|;&]*\.(py|mjs|js|cjs|sh|ps1)\b`,
+  // A test_ script only in command position (./test_x.sh, path/test_x.py), not as an argument.
+  String.raw`(?:^|[;&|(\n]\s*)(?:\.\/)?[\w./-]*test_\w*\.(sh|py)\b`, String.raw`\brun_quiet\.py\b`, String.raw`\bnode\s+--check\b`,
+  // The interpreter must be its own word: not the "py" of a "report.py" extension.
+  String.raw`\bInvoke-Pester\b`, String.raw`(?<![\w.-])(py(\s+-3\.\d+)?|python3?|node|bash|pwsh|powershell)\s+[^|;&]*\.(py|mjs|js|cjs|sh|ps1)\b`,
   String.raw`\bdotnet\s+(test|build)\b`, String.raw`\bgradle\w*\s+(test|build)\b`, String.raw`\bmvn\s+(test|verify)\b`,
 ].join('|'), 'i');
 export const UNTESTED_RE = /\b(not (been )?(tested|verified|run)|untested|unverified|no tests?\b|could ?n[o']t (run|test|verify)|cannot (run|test|verify)|without (running|testing))/i;
@@ -56,6 +58,10 @@ export function shellWrite(cmd) {
     if (isCodeFile(m[1])) found = { file: m[1], end: m.index + m[0].length };
   }
   if (!found) return null;
+  // More plain arguments of the same command (sed -i ... a.py b.py test_c.py) are
+  // still part of the write, not a check after it.
+  const more = /^(?:[ \t]+[^\s;&|<>()]+)*/.exec(cmd.slice(found.end));
+  if (more) found.end += more[0].length;
   const rest = cmd.slice(found.end);
   const hd = /<<-?\s*['"]?(\w+)['"]?/.exec(rest);
   if (hd) {

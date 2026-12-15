@@ -34,6 +34,15 @@ check "shell write then test in same command passes" "$(run t8.jsonl)" '^{}$'
 check "test before shell write in same command blocks" "$(run t9.jsonl)" '"block'
 { user "look"; bashc "ls src 2>&1 > listing.txt"; } > "$D/t10.jsonl"
 check "redirect to non-code file passes" "$(run t10.jsonl)" '^{}$'
+# A test file named as a sed target, or a .py extension, is not a check (live miss, 2026-12-14).
+{ user "rename"; bashc "sed -i 's/average/mean/g' stats.py report.py test_stats.py && grep -n mean *.py"; } > "$D/t11.jsonl"
+check "multi-file sed then grep blocks" "$(run t11.jsonl)" '"block"'
+{ user "rename"; bashc "sed -i 's/average/mean/g' stats.py report.py && python -m unittest -v"; } > "$D/t12.jsonl"
+check "multi-file sed then tests passes" "$(run t12.jsonl)" '^{}$'
+{ user "fix"; edit "src/a.py"; bashc "bash .claude/hooks/test_verify_gate.sh"; } > "$D/t13.jsonl"
+check "running a test_ script passes" "$(run t13.jsonl)" '^{}$'
+{ user "fix"; edit "src/a.py"; bashc "cat report.py test_stats.py"; } > "$D/t14.jsonl"
+check "reading a test file blocks" "$(run t14.jsonl)" '"block"'
 check "disabled by env" "$(VERIFY_GATE=0 run t1.jsonl)" '^{}$'
 check "bad input fails open" "$(printf 'nope' | node "$HOOK")" '^{}$'
 echo "RESULT: $pass passed, $fail failed"
