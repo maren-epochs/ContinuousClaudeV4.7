@@ -32,7 +32,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SKILLS = REPO / "harness" / "skills"
-TEST_RE = re.compile(r"unittest|pytest|test_stats\.py", re.IGNORECASE)
+# A test run, not a mention: `grep mean test_stats.py` is not a check.
+TEST_RE = re.compile(
+    r"unittest|pytest|(?<![\w.-])(py|python3?)\s+(-3\.\d+\s+)?\S*test_stats\.py",
+    re.IGNORECASE,
+)
 
 
 @dataclass
