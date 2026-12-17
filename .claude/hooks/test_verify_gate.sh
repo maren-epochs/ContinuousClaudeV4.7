@@ -43,6 +43,11 @@ check "multi-file sed then tests passes" "$(run t12.jsonl)" '^{}$'
 check "running a test_ script passes" "$(run t13.jsonl)" '^{}$'
 { user "fix"; edit "src/a.py"; bashc "cat report.py test_stats.py"; } > "$D/t14.jsonl"
 check "reading a test file blocks" "$(run t14.jsonl)" '"block"'
+# A page test in headless Edge/Chrome is a direct run (live miss, 2026-12-17: scripted UI checks blocked three times).
+{ user "fix"; bashc "cat > inj.js <<'EOF'\\nclick();\\nEOF"; bashc "msedge --headless --disable-gpu --virtual-time-budget=3000 --dump-dom file:///t.html"; } > "$D/t15.jsonl"
+check "headless browser run after edit passes" "$(run t15.jsonl)" '^{}$'
+{ user "fix"; bashc "msedge --headless --screenshot=a.png file:///t.html"; edit "src/app.js"; } > "$D/t16.jsonl"
+check "headless run before last edit blocks" "$(run t16.jsonl)" '"block"'
 check "disabled by env" "$(VERIFY_GATE=0 run t1.jsonl)" '^{}$'
 check "bad input fails open" "$(printf 'nope' | node "$HOOK")" '^{}$'
 echo "RESULT: $pass passed, $fail failed"

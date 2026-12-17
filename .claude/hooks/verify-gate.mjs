@@ -37,6 +37,9 @@ export const CHECK_RE = new RegExp([
   String.raw`(?:^|[;&|(\n]\s*)(?:\.\/)?[\w./-]*test_\w*\.(sh|py)\b`, String.raw`\brun_quiet\.py\b`, String.raw`\bnode\s+--check\b`,
   // The interpreter must be its own word: not the "py" of a "report.py" extension.
   String.raw`\bInvoke-Pester\b`, String.raw`(?<![\w.-])(py(\s+-3\.\d+)?|python3?|node|bash|pwsh|powershell)\s+[^|;&]*\.(py|mjs|js|cjs|sh|ps1)\b`,
+  // A headless browser loading a page runs its scripts (Edge/Chrome --dump-dom, --screenshot,
+  // --print-to-pdf); the executable is often a shell variable, so match the flags.
+  String.raw`--headless\b[^|;&\n]*--(dump-dom|screenshot|print-to-pdf)\b`,
   String.raw`\bdotnet\s+(test|build)\b`, String.raw`\bgradle\w*\s+(test|build)\b`, String.raw`\bmvn\s+(test|verify)\b`,
 ].join('|'), 'i');
 export const UNTESTED_RE = /\b(not (been )?(tested|verified|run)|untested|unverified|no tests?\b|could ?n[o']t (run|test|verify)|cannot (run|test|verify)|without (running|testing))/i;
